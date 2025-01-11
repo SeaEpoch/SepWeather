@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "module description"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "由 SeaYJ 开发的天气 App（练手项目）"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "SepWeather"
+    }
+  ]
+}
