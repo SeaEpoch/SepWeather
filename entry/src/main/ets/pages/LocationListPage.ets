@@ -6,6 +6,41 @@ import LocationTable from '../common/database/tables/LocationTable';
 import Logger from '../common/utils/Logger';
 import CommonConstants from '../common/constants/CommonConstants';
 
+class LocationDataSource implements IDataSource {
+    private locations: LocationData[] = [];
+    private listeners: DataChangeListener[] = [];
+
+    totalCount(): number {
+        return this.locations.length;
+    }
+
+    getData(index: number): LocationData {
+        return this.locations[index];
+    }
+
+    registerDataChangeListener(listener: DataChangeListener): void {
+        if (this.listeners.indexOf(listener) === -1) {
+            this.listeners.push(listener);
+        }
+    }
+
+    unregisterDataChangeListener(listener: DataChangeListener): void {
+        const index: number = this.listeners.indexOf(listener);
+        if (index !== -1) {
+            this.listeners.splice(index, 1);
+        }
+    }
+
+    reload(locations: LocationData[]): void {
+        this.locations = locations;
+        this.listeners.forEach((listener: DataChangeListener) => listener.onDataReloaded());
+    }
+
+    notifyChanged(index: number): void {
+        this.listeners.forEach((listener: DataChangeListener) => listener.onDataChange(index));
+    }
+}
+
 @Entry
 @Component
 struct LocationListPage {
@@ -14,6 +49,7 @@ struct LocationListPage {
     @StorageProp('SYS_BOTTOM_RECT_HEIGHT') SYS_BOTTOM_RECT_HEIGHT: number = 0;
     private LocationTable = new LocationTable();
     @State location: Array<LocationData> = [];
+    private locationSource: LocationDataSource = new LocationDataSource();
     private selectedLocationNum: number = 0;
     private maxSelectedLength: number = 12; // 最大可选择的地址数量
     private locationSelectedListChanged: boolean = false;
@@ -23,6 +59,7 @@ struct LocationListPage {
         this.LocationTable.getRdbStore(() => {
             this.LocationTable.query('', (result: LocationData[]) => {
                 this.location = result; // 直接覆盖
+                this.locationSource.reload(this.location);
 
                 // 统计被选择的数量
                 for (let i = 0; i < this.location.length; i++) {
@@ -67,7 +104,7 @@ struct LocationListPage {
             })
 
             List({ space: 15 }) {
-                ForEach(this.location, (location: LocationData, index: number) => {
+                LazyForEach(this.locationSource, (location: LocationData, index: number) => {
                     ListItem() {
                         Toggle({
                             type: ToggleType.Button,
@@ -149,8 +186,7 @@ struct LocationListPage {
                                 this.selectedLocationNum--;
                             }
 
-                            // 手动重新赋值数组，触发 UI 更新
-                            this.location = [...this.location];
+                            this.locationSource.notifyChanged(index);
 
                             // 即使保存数据
                             this.SaveLocationSingleData(this.location[index]);
@@ -160,7 +196,7 @@ struct LocationListPage {
                         })
 
                     }
-                })
+                }, (location: LocationData, index: number) => `${index}_${location.id}_${location.selected}`)
             }
             .lanes(3)
             .backgroundColor(Color.Transparent)
